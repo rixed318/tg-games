@@ -11,7 +11,7 @@ function createEngine(rng=Math.random,mode='marathon'){
  function cells(p=g.piece){return rotations[p.k][p.r].flatMap((row,y)=>row.flatMap((v,x)=>v==='.'?[]:[{x:p.x+x,y:p.y+y,k:p.k}]));}
  function fits(p){return cells(p).every(({x,y})=>x>=0&&x<10&&y>=0&&y<22&&!g.board[y][x]);}
  function finish(won=false){if(g.ended)return;g.ended=true;g.won=won;g.events.push({type:'end',won});}
- function spawn(k){refill();g.piece={k:k||g.queue.shift(),r:0,x:3+(k==='O'?1:0),y:0};if(g.piece.k==='O')g.piece.x=4;g.gravity=g.lockTime=g.resets=0;g.rotated=false;refill();if(!fits(g.piece))finish();}
+ function spawn(k){refill();g.piece={k:k||g.queue.shift(),r:0,x:3+(k==='O'?1:0),y:1};if(g.piece.k==='O')g.piece.x=4;g.gravity=g.lockTime=g.resets=0;g.rotated=false;refill();if(!fits(g.piece))finish();}
  function grounded(){return !fits({...g.piece,y:g.piece.y+1});}
  function resetLock(was){if(was&&g.resets<15){g.lockTime=0;g.resets++;}}
  function move(dx){if(g.ended)return false;const was=grounded(),p={...g.piece,x:g.piece.x+dx};if(!fits(p))return false;g.piece=p;g.rotated=false;resetLock(was);return true;}
