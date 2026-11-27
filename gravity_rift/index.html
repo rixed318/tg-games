@@ -13,7 +13,7 @@
 <body><main>
 <header><div><div class="eyebrow">RIXED ARCADE / ENDLESS</div><h1>⚡ Gravity Rift</h1></div><button id="sound" aria-label="Звук" aria-pressed="false">🔇</button></header>
 <div class="stats"><div class="stat"><small>ОЧКИ</small><strong id="score">0</strong></div><div class="stat"><small>РЕКОРД</small><strong id="best">0</strong></div><div class="stat"><small>КОМБО</small><strong id="combo">×1</strong></div></div>
-<div class="stage"><canvas id="game" width="360" height="400" aria-label="Игровое поле: меняйте гравитацию, избегая препятствий"></canvas><div class="overlay" id="overlay"><div class="panel"><div class="eyebrow" id="tag">ГРАВИТАЦИЯ ПОД КОНТРОЛЕМ</div><h2 id="heading">Переверни мир</h2><p id="description">Касайся экрана, чтобы перелетать между полом и потолком. Собирай кристаллы, уклоняйся от шипов и лови щиты.</p><button class="primary" id="start">Начать забег</button></div></div></div>
+<div class="stage"><canvas id="game" width="360" height="400" aria-label="Игровое поле: меняйте гравитацию, избегая препятствий"></canvas><div class="overlay" id="overlay"><div class="panel"><div class="eyebrow" id="tag">ГРАВИТАЦИЯ ПОД КОНТРОЛЕМ</div><h2 id="heading">Переверни мир</h2><p id="description">Касайся экрана, чтобы перелетать между полом и потолком. Меняй направление после приземления. Собирай кристаллы, уклоняйся от шипов и лови щиты.</p><button class="primary" id="start">Начать забег</button></div></div></div>
 <div class="controls"><button class="primary" id="flip" disabled>⇅ Сменить гравитацию</button><button id="pause" disabled aria-label="Пауза">Ⅱ</button></div>
 <p class="hint muted">Тап / свайп / пробел / ↑ ↓ · P — пауза</p>
 <section class="leader"><header><h2>🏆 Топ игроков</h2><button id="refresh">Обновить</button></header><div id="leaders" aria-live="polite" class="muted">Загрузка…</div><div class="status" id="status" aria-live="polite"></div></section>
@@ -49,7 +49,7 @@ function start(){if(state==='paused'){state='play';$('overlay').hidden=true;last
 $('start').onclick=start;
 function pause(){if(state==='play'){state='paused';overlay('ЗАБЕГ НА ПАУЗЕ','Передышка','Твой забег сохранён в памяти. Продолжи, когда будешь готов.','Продолжить');record();buttons()}else if(state==='paused')start()}
 $('pause').onclick=pause;
-function flip(){if(state!=='play')return;side*=-1;target=side===1?BOTTOM-R:TOP+R;tone(side===1?330:550,.08,'triangle');haptic();burst(X,y,'#67e8f9',7)}
+function flip(){if(state!=='play'||Math.abs(target-y)>1)return;side*=-1;target=side===1?BOTTOM-R:TOP+R;tone(side===1?330:550,.08,'triangle');haptic();burst(X,y,'#67e8f9',7)}
 $('flip').onclick=flip;canvas.addEventListener('pointerdown',e=>{if(e.button!==0&&e.pointerType==='mouse')return;e.preventDefault();flip()});
 document.addEventListener('keydown',e=>{if(e.target instanceof HTMLButtonElement&&(e.code==='Space'||e.code==='Enter'))return;if(['Space','ArrowUp','ArrowDown','KeyW','KeyS','KeyP','Escape','Enter'].includes(e.code)){e.preventDefault();if(e.repeat)return;if(e.code==='KeyP'||e.code==='Escape'){pause();return}if(state==='menu'||state==='over'){if(e.code==='Enter'||e.code==='Space')start()}else if(state==='paused'){if(e.code==='Enter'||e.code==='Space')start()}else if(e.code!=='Enter')flip()}});
 function burst(x,y,color,n=12){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=35+Math.random()*150;particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:.25+Math.random()*.4,color})}if(particles.length>220)particles.splice(0,particles.length-220)}
