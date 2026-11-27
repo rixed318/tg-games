@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#090d14">
+<title>Gravity Rift</title>
+<script async src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box}html{background:#090d14;color:#eaf1ff;font-family:system-ui,-apple-system,sans-serif}body{margin:0;padding:12px 12px calc(18px + env(safe-area-inset-bottom));overscroll-behavior:none}main{max-width:480px;margin:auto}header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}h1{font-size:23px;margin:2px 0;letter-spacing:-.7px}small,.muted{color:#93a5bd;font-size:12px}.eyebrow{color:#67e8f9;letter-spacing:2px;font-size:10px;font-weight:800}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.stat{background:#101a29;border:1px solid #203249;border-radius:12px;padding:8px 10px}.stat strong{display:block;font-size:23px;font-variant-numeric:tabular-nums}.stage{position:relative;overflow:hidden;border:1px solid #263d52;border-radius:18px;background:#0a1220;isolation:isolate}canvas{display:block;width:100%;height:auto;aspect-ratio:360/400;touch-action:none}button{font:inherit;font-weight:750;color:#eaf1ff;background:#152337;border:1px solid #30445e;border-radius:12px;min-height:44px;padding:9px 13px;cursor:pointer;touch-action:manipulation}button:active{transform:scale(.97)}button:focus-visible{outline:2px solid #67e8f9;outline-offset:2px}button.primary{color:#07141b;background:linear-gradient(100deg,#67e8f9,#a5f3fc);border:0}.overlay{position:absolute;inset:0;display:grid;place-items:center;background:rgba(5,9,16,.68);padding:20px;text-align:center;backdrop-filter:blur(4px)}.overlay[hidden]{display:none}.panel{width:100%;max-width:280px;padding:22px 14px;border:1px solid #31495f;background:#101b2cee;border-radius:18px;box-shadow:0 12px 50px #0007}.panel h2{margin:8px 0;font-size:25px}.panel p{font-size:14px;line-height:1.55;color:#b1c2d7;margin:8px 0 18px}.panel button{width:100%}.controls{display:flex;gap:8px;margin:10px 0}.controls button:first-child{flex:1}.controls button:disabled{opacity:.45;cursor:default}.hint{text-align:center;margin:8px 0 16px}.leader{border:1px solid #22354a;background:#101a29;border-radius:15px;padding:12px}.leader header{margin:0 0 8px}.leader h2{font-size:15px;margin:0}.leader button{font-size:12px;min-height:36px}.entry{display:flex;align-items:center;gap:10px;border-top:1px solid #203045;padding:9px 2px;font-size:13px}.entry .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rank{color:#67e8f9;min-width:24px}.entry b{font-variant-numeric:tabular-nums}.status{font-size:12px;color:#a8bed3;min-height:16px;margin-top:8px}@media(max-width:350px){body{padding-left:8px;padding-right:8px}h1{font-size:20px}.stat{padding:7px}.stat strong{font-size:20px}}
+</style>
+</head>
+<body><main>
+<header><div><div class="eyebrow">RIXED ARCADE / ENDLESS</div><h1>⚡ Gravity Rift</h1></div><button id="sound" aria-label="Звук" aria-pressed="false">🔇</button></header>
+<div class="stats"><div class="stat"><small>ОЧКИ</small><strong id="score">0</strong></div><div class="stat"><small>РЕКОРД</small><strong id="best">0</strong></div><div class="stat"><small>КОМБО</small><strong id="combo">×1</strong></div></div>
+<div class="stage"><canvas id="game" width="360" height="400" aria-label="Игровое поле: меняйте гравитацию, избегая препятствий"></canvas><div class="overlay" id="overlay"><div class="panel"><div class="eyebrow" id="tag">ГРАВИТАЦИЯ ПОД КОНТРОЛЕМ</div><h2 id="heading">Переверни мир</h2><p id="description">Касайся экрана, чтобы перелетать между полом и потолком. Собирай кристаллы, уклоняйся от шипов и лови щиты.</p><button class="primary" id="start">Начать забег</button></div></div></div>
+<div class="controls"><button class="primary" id="flip" disabled>⇅ Сменить гравитацию</button><button id="pause" disabled aria-label="Пауза">Ⅱ</button></div>
+<p class="hint muted">Тап / свайп / пробел / ↑ ↓ · P — пауза</p>
+<section class="leader"><header><h2>🏆 Топ игроков</h2><button id="refresh">Обновить</button></header><div id="leaders" aria-live="polite" class="muted">Загрузка…</div><div class="status" id="status" aria-live="polite"></div></section>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const canvas=$('game'),ctx=canvas.getContext('2d'),W=360,H=400,X=76,TOP=57,BOTTOM=343,R=11;
+const q=new URLSearchParams(location.search);
+let tg=null;
+function connect(){const app=window.Telegram?.WebApp;if(app&&app!==tg){tg=app;try{tg.ready();tg.expand();tg.disableVerticalSwipes?.()}catch{}}}
+connect();window.addEventListener('load',connect);
+function identity(){connect();const u=tg?.initDataUnsafe?.user;return {user_id:Number(u?.id||q.get('uid')),username:u?.username||q.get('uname')||'',display_name:[u?.first_name,u?.last_name].filter(Boolean).join(' ')||q.get('dname')||q.get('uname')||'Игрок'}}
+function storageGet(k){try{return localStorage.getItem(k)}catch{return null}}
+function storageSet(k,v){try{localStorage.setItem(k,v)}catch{}}
+let best=Math.max(0,Number(storageGet('gravity_rift_best'))||0), sound=storageGet('gravity_rift_sound')==='1',audio;
+let state='menu',score=0,combo=1,streak=0,shield=0,elapsed=0,speed=180,spawn=0,side=1,y=BOTTOM-R,target=y,obstacles=[],items=[],particles=[],trail=[],bg=0,last=0,flash=0,invuln=0,runId=0,saved=0,pending=new Set();
+const stars=Array.from({length:48},()=>({x:Math.random()*W,y:Math.random()*H,r:.4+Math.random()*1.3,s:10+Math.random()*40}));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function tone(freq,duration=.09,type='sine'){if(!sound)return;try{audio??=new(window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{});const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.type=type;o.frequency.setValueAtTime(freq,t);g.gain.setValueAtTime(.055,t);g.gain.exponentialRampToValueAtTime(.001,t+duration);o.connect(g);g.connect(audio.destination);o.start();o.stop(t+duration)}catch{}}
+function haptic(kind='light'){try{tg?.HapticFeedback?.impactOccurred(kind)}catch{}}
+function syncSound(){$('sound').textContent=sound?'🔊':'🔇';$('sound').setAttribute('aria-pressed',String(sound))}
+syncSound();$('sound').onclick=()=>{sound=!sound;storageSet('gravity_rift_sound',sound?'1':'0');syncSound();tone(500)};
+function hud(){const n=Math.floor(score);$('score').textContent=n;$('best').textContent=best;$('combo').textContent='×'+combo}
+function record(){const n=Math.floor(score);if(n>best){best=n;storageSet('gravity_rift_best',String(best))}hud()}
+function save(keepalive=false){record();const n=Math.floor(score),user=identity(),id=runId;if(!Number.isSafeInteger(user.user_id)||user.user_id<=0){$('status').textContent='Личный рекорд сохранён на устройстве. Для общего топа открой игру из Telegram.';return Promise.resolve()}if(n<=0||n<=saved||(!keepalive&&pending.has(n)))return Promise.resolve();const queue=pending;queue.add(n);return fetch('/arcade/api/score',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...user,game:'gravity_rift',score:n}),keepalive:true}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);if(id===runId){saved=Math.max(saved,n);$('status').textContent='Результат сохранён в общем топе.'}}).catch(()=>{if(id===runId)$('status').textContent='Общий топ недоступен. Личный рекорд сохранён.'}).finally(()=>queue.delete(n))}
+let topVersion=0;
+async function loadTop(){const version=++topVersion,el=$('leaders');el.textContent='Загрузка…';try{const r=await fetch('/arcade/api/top?game=gravity_rift',{cache:'no-store'});if(!r.ok)throw Error();const data=await r.json();const rows=Array.isArray(data)?data:data.top||data.rows||data.leaders||data.scores||data.players||data.items||data.results||data.data;if(!Array.isArray(rows))throw Error();if(version!==topVersion)return;el.replaceChildren();if(!rows.length){el.textContent='Пока нет рекордов. Стань первым!';return}rows.slice(0,10).forEach((row,i)=>{const entry=document.createElement('div');entry.className='entry';const rank=document.createElement('span'),name=document.createElement('span'),points=document.createElement('b');rank.className='rank';rank.textContent=['🥇','🥈','🥉'][i]||String(i+1);name.className='name';name.textContent=row.display_name||row.username||row.name||'Игрок';points.textContent=String(row.score??row.best_score??0);entry.append(rank,name,points);el.append(entry)})}catch{if(version===topVersion)el.textContent='Не удалось загрузить топ. Попробуй обновить.'}}
+$('refresh').onclick=loadTop;
+function overlay(tag,title,desc,button){$('tag').textContent=tag;$('heading').textContent=title;$('description').textContent=desc;$('start').textContent=button;$('overlay').hidden=false}
+function buttons(){$('flip').disabled=state!=='play';$('pause').disabled=state!=='play'&&state!=='paused';$('pause').textContent=state==='paused'?'▶':'Ⅱ';$('pause').setAttribute('aria-label',state==='paused'?'Продолжить':'Пауза')}
+function start(){if(state==='paused'){state='play';$('overlay').hidden=true;last=0;buttons();return}runId++;saved=0;pending=new Set();score=0;combo=1;streak=0;shield=0;elapsed=0;speed=180;spawn=.65;side=1;y=BOTTOM-R;target=y;obstacles=[];items=[];particles=[];trail=[];flash=0;invuln=0;state='play';last=0;$('overlay').hidden=true;$('status').textContent='';hud();buttons();tone(440)}
+$('start').onclick=start;
+function pause(){if(state==='play'){state='paused';overlay('ЗАБЕГ НА ПАУЗЕ','Передышка','Твой забег сохранён в памяти. Продолжи, когда будешь готов.','Продолжить');record();buttons()}else if(state==='paused')start()}
+$('pause').onclick=pause;
+function flip(){if(state!=='play')return;side*=-1;target=side===1?BOTTOM-R:TOP+R;tone(side===1?330:550,.08,'triangle');haptic();burst(X,y,'#67e8f9',7)}
+$('flip').onclick=flip;canvas.addEventListener('pointerdown',e=>{if(e.button!==0&&e.pointerType==='mouse')return;e.preventDefault();flip()});
+document.addEventListener('keydown',e=>{if(e.target instanceof HTMLButtonElement&&(e.code==='Space'||e.code==='Enter'))return;if(['Space','ArrowUp','ArrowDown','KeyW','KeyS','KeyP','Escape','Enter'].includes(e.code)){e.preventDefault();if(e.repeat)return;if(e.code==='KeyP'||e.code==='Escape'){pause();return}if(state==='menu'||state==='over'){if(e.code==='Enter'||e.code==='Space')start()}else if(state==='paused'){if(e.code==='Enter'||e.code==='Space')start()}else if(e.code!=='Enter')flip()}});
+function burst(x,y,color,n=12){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=35+Math.random()*150;particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:.25+Math.random()*.4,color})}if(particles.length>220)particles.splice(0,particles.length-220)}
+function end(){if(state!=='play')return;state='over';flash=.35;burst(X,y,'#fb7185',28);tone(105,.35,'sawtooth');haptic('heavy');record();overlay('ЗАБЕГ ЗАВЕРШЁН',Math.floor(score)+' очков','Твой рекорд: '+best+'. Попробуй продержаться дольше и собрать больше кристаллов.','Ещё раз');buttons();save().then(loadTop)}
+function wave(){const lane=Math.random()<.5?-1:1,wide=30+Math.random()*18,high=24+Math.random()*16;obstacles.push({x:W+30,w:wide,h:high,lane,passed:false,hit:false});const safe=-lane;items.push({x:W+30+wide/2,y:safe===1?BOTTOM-20:TOP+20,type:Math.random()<.12?'shield':'gem'});if(elapsed>15&&Math.random()<.33)items.push({x:W+30+wide/2+40,y:safe===1?BOTTOM-20:TOP+20,type:'gem'});spawn=Math.max(.82,1.30-elapsed*.004)+Math.random()*.28}
+function update(dt){elapsed+=dt;speed=Math.min(355,180+elapsed*2.7);score+=dt*(10+speed/40)*combo;const dy=target-y;y+=Math.sign(dy)*Math.min(Math.abs(dy),dt*820);invuln=Math.max(0,invuln-dt);spawn-=dt;if(spawn<=0)wave();
+trail.push({x:X,y,life:.25});if(trail.length>25)trail.shift();
+for(const o of obstacles){o.x-=speed*dt;const oy=o.lane===1?BOTTOM-o.h:TOP;const nearX=clamp(X,o.x+3,o.x+o.w-3),nearY=clamp(y,oy+3,oy+o.h-3);if(!o.hit&&Math.hypot(X-nearX,y-nearY)<R-1){o.hit=true;if(shield||invuln>0){if(shield){shield=0;invuln=.6;streak=0;combo=1;burst(X,y,'#a78bfa',24);tone(190,.16);flash=.15}}else{end();return}}
+if(!o.passed&&o.x+o.w<X-R){o.passed=true;if(!o.hit){score+=20*combo;streak++;combo=Math.min(5,1+Math.floor(streak/3));burst(X,y,'#34d399',4)}}}
+for(const item of items){item.x-=speed*dt;if(!item.gone&&Math.hypot(item.x-X,item.y-y)<R+11){item.gone=true;if(item.type==='shield'){shield=1;tone(740,.2);burst(item.x,item.y,'#a78bfa',18)}else{score+=50*combo;tone(880,.08);burst(item.x,item.y,'#fbbf24',12)}haptic()}}
+obstacles=obstacles.filter(o=>o.x+o.w>-15);items=items.filter(o=>!o.gone&&o.x>-15);hud()}
+function resize(){const rect=canvas.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);canvas.width=Math.max(1,Math.round(rect.width*dpr));canvas.height=Math.max(1,Math.round(rect.width*H/W*dpr))}
+resize();window.addEventListener('resize',resize);
+function line(x1,y1,x2,y2,c,w=1){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
+function draw(){ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);const grad=ctx.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#101a32');grad.addColorStop(.5,'#090d14');grad.addColorStop(1,'#101a32');ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+for(const s of stars){ctx.fillStyle='#7798c4';ctx.globalAlpha=.32;ctx.fillRect(((s.x-bg*s.s)%W+W)%W,s.y,s.r,s.r)}ctx.globalAlpha=1;
+for(let i=-1;i<13;i++){const x=i*36-(bg*speed*.35)%36;line(x,TOP,x,BOTTOM,'#152339')}
+for(let j=1;j<8;j++)line(0,TOP+j*(BOTTOM-TOP)/8,W,TOP+j*(BOTTOM-TOP)/8,'#132035');
+ctx.fillStyle='#111f32';ctx.fillRect(0,0,W,TOP);ctx.fillRect(0,BOTTOM,W,H-BOTTOM);line(0,TOP,W,TOP,'#22d3ee',2);line(0,BOTTOM,W,BOTTOM,'#22d3ee',2);
+for(let i=-1;i<14;i++){const x=i*32-(bg*speed)%32;line(x,TOP-8,x+12,TOP-20,'#29415b',2);line(x,BOTTOM+8,x+12,BOTTOM+20,'#29415b',2)}
+ctx.font='bold 11px system-ui';ctx.fillStyle='#8ba5c3';ctx.fillText('SPEED '+Math.round(speed/180*100)+'%',12,22);ctx.textAlign='right';ctx.fillStyle=shield?'#c4b5fd':'#8ba5c3';ctx.fillText(shield?'◆ ЩИТ АКТИВЕН':'◇ БЕЗ ЩИТА',W-12,22);ctx.textAlign='left';ctx.fillStyle='#8ba5c3';ctx.fillText('ДИСТАНЦИЯ  '+Math.floor(elapsed*10)+' м',12,H-19);
+for(const o of obstacles){if(o.hit)continue;const base=o.lane===1?BOTTOM:TOP;ctx.fillStyle='#fb7185';ctx.shadowColor='#fb7185';ctx.shadowBlur=12;for(let i=0;i<3;i++){const x=o.x+i*o.w/3;ctx.beginPath();ctx.moveTo(x,base);ctx.lineTo(x+o.w/6,base-o.lane*o.h);ctx.lineTo(x+o.w/3,base);ctx.closePath();ctx.fill()}ctx.shadowBlur=0}
+for(const item of items){const c=item.type==='shield'?'#a78bfa':'#fbbf24';ctx.save();ctx.translate(item.x,item.y);ctx.rotate(bg*2);ctx.fillStyle=c;ctx.shadowColor=c;ctx.shadowBlur=13;ctx.fillRect(-6,-6,12,12);ctx.restore()}
+for(const t of trail){ctx.globalAlpha=t.life*1.6;ctx.fillStyle='#22d3ee';ctx.beginPath();ctx.arc(t.x-((.25-t.life)*speed*.5),t.y,7*t.life/.25,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;
+if(state!=='over'){ctx.save();ctx.translate(X,y);ctx.rotate((target-y)*.002);ctx.shadowColor='#67e8f9';ctx.shadowBlur=18;ctx.fillStyle=invuln>0?'#fff':'#67e8f9';ctx.beginPath();ctx.moveTo(13,0);ctx.lineTo(-8,-10);ctx.lineTo(-5,0);ctx.lineTo(-8,10);ctx.closePath();ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#fff';ctx.fillRect(-3,-2,7,4);if(shield){ctx.strokeStyle='#c4b5fd';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,17,0,Math.PI*2);ctx.stroke()}ctx.restore()}
+for(const p of particles){ctx.globalAlpha=Math.min(1,p.life*3);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,3,3)}ctx.globalAlpha=1;if(flash>0){ctx.fillStyle='rgba(251,113,133,'+flash*.6+')';ctx.fillRect(0,0,W,H)}}
+function frame(t){const dt=last?Math.min(.04,(t-last)/1000):0;last=t;if(state==='play'){bg+=dt;update(dt)}else if(state==='menu')bg+=dt*.3;if(state!=='paused'){flash=Math.max(0,flash-dt);for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt}particles=particles.filter(p=>p.life>0);for(const p of trail)p.life-=dt;trail=trail.filter(p=>p.life>0)}draw();requestAnimationFrame(frame)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(state==='play')pause();if(runId)save(true)}else last=0});
+window.addEventListener('pagehide',()=>{if(runId)save(true)});
+hud();buttons();loadTop();requestAnimationFrame(frame);
+</script>
+</body></html>
